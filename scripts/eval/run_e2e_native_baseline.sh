@@ -32,7 +32,7 @@ OUT="$ROOT_DIR/results/non_zk_e2e_baseline.csv"
 echo "dataset,mode,bench_input,epochs,epoch_logs,total_logs,native_ms_total,native_rss_mb,zkvm_dev_exec_ms,zk_agg_proofgen_s,zk_query_proofgen_s,slowdown_native_vs_proof,zk_provenance" > "$OUT"
 
 echo "[e2e] building host..."
-cargo build -p aggregator --bin aggregator --release >/dev/null
+cargo build -p aggregator --bin aggregator --release --features "kafka fdb" >/dev/null
 
 # Run the host --bench once; PASS1=native (--native, no zkVM), PASS2=dev mode
 # (RISC0_DEV_MODE=1, guest executed, no proof). Returns parsed metrics via globals.

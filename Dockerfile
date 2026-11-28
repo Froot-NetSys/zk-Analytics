@@ -49,11 +49,9 @@ RUN rzup --version \
 
 WORKDIR /zk-Analytics
 COPY . .
-# The standalone benchmarks rebuild their own feature set on first use; this
-# warms the cache so that rebuild is incremental. The pipeline build is last so
-# target/release holds the Kafka/FDB binaries the pipeline targets expect.
+# Every evaluation script builds the aggregator with the same "kafka fdb"
+# features, so these builds are reused as-is.
 RUN mkdir -p target/tmp results plots \
-    && cargo build --release -p aggregator --bin aggregator \
     && cargo build --release -p querier-host --bin bench_queries \
     && cargo build --release -p native-baseline \
     && cargo build --release -p data_source --features kafka \

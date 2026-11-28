@@ -24,7 +24,9 @@ OUT="${FIG6_ZK_OUT:-$ROOT_DIR/results/zkvm_aggregation_56threads.csv}"
 echo "mode,unique_keys,events_per_key,threads,epoch_events,prove_ms_total,verify_ms_total,proc_hwm_kb,max_rss_kb,proof_bytes,journal_bytes" > "$OUT"
 
 echo "[zkvm56] building aggregator host (guest ELFs)..."
-cargo build -p aggregator --bin aggregator --release
+# Same feature set as setup_local_e2e.sh --build, so this does not replace the
+# pipeline aggregator with one that silently skips FoundationDB writes.
+cargo build -p aggregator --bin aggregator --release --features "kafka fdb"
 
 for mode in $FIG6_MODES; do
   for unique_keys in $FIG6_KEYS; do
@@ -35,7 +37,7 @@ for mode in $FIG6_MODES; do
   /usr/bin/time -v env \
     SAMPLES_HT_BUCKETS=64 SAMPLES_HT_BUCKET_CAP=4 HISTOGRAM_SLOTS=32 CM_TOPK_SLOTS=100 \
     RAYON_NUM_THREADS="$THREADS" \
-    cargo run -p aggregator --bin aggregator --release -- \
+    cargo run -p aggregator --bin aggregator --release --features "kafka fdb" -- \
       --bench --mode "$mode" --epochs 1 --series "$unique_keys" --samples-per-series "$events_per_key" \
       --threads "$THREADS" --seed 0xA66A1E > "$log" 2>&1 || { echo "[zkvm56] $mode/$unique_keys FAILED"; tail -5 "$log"; continue; }
 

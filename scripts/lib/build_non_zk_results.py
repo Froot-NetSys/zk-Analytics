@@ -309,7 +309,9 @@ def build_breakdown_csv(agg_rows, query_rows):
         ["native_analytics_logic", f"{nat_agg_s:.6f}", f"{nat_q_s:.6f}",
          "host CPU, no zkVM"],
         ["zkvm_execution_devmode", dev_agg_str, dev_q_str,
-         "RISC Zero guest execution / witness gen (RISC0_DEV_MODE=1, no STARK), measured"],
+         "RISC Zero guest execution / witness gen (RISC0_DEV_MODE=1, no STARK); "
+         f"aggregation: {'results/zkvm_dev_aggregation.csv' if dev_agg_str else 'not measured'}; "
+         f"query: {'results/zkvm_dev_query.csv' if dev_q_str else 'not measured'}"],
         ["zkvm_proof_generation", _s(zk_agg_prove_s), _s(zk_q_prove_s),
          f"RISC Zero succinct prove (witness gen + STARK); {zk_src}"],
         ["proof_verification", _s(zk_agg_verify_s), _s(zk_q_verify_s),

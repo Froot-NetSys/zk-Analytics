@@ -37,7 +37,8 @@ EPOCH_LIST="${EPOCH_LIST:-1 2 4 8 16}"
 
 if [ "$RUN_AGGREGATION" = 1 ]; then
   echo "[dev] building aggregator benchmark ..."
-  cargo build -p aggregator --bin aggregator --release >/dev/null
+  # Keep the pipeline feature set (see run_zkvm_aggr_56.sh).
+  cargo build -p aggregator --bin aggregator --release --features "kafka fdb" >/dev/null
   HOST=target/release/aggregator
 fi
 if [ "$RUN_QUERY" = 1 ]; then
