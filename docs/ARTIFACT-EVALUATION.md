@@ -661,9 +661,9 @@ KAFKA_HOST=node0 \
 
 #### Workload and metrics
 
-The fixed paper workload contains 16,384 logs total, divided into
-eight epochs of 2,048 logs. Each Kafka commit batch contains eight logs, so an
-epoch contains 256 commit batches. Every row is produced by the requested
+The fixed paper workload (§7.2) contains 131,072 logs over 4,096 series,
+divided into eight epochs of 16,384 logs. Each Kafka commit batch contains
+eight logs, so an epoch contains 2,048 commit batches. Every row is produced by the requested
 number of real machines.
 The runner starts exactly one aggregator on each selected machine; it never
 places multiple aggregators on one machine. The CSV reports aggregation
