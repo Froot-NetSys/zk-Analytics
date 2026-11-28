@@ -73,6 +73,9 @@ ZKVM_QUERY = {
     },
 }
 ZKVM_QUERY_MEM_KB = 9.5e6  # ~9.5 GB, same-order as measured aggregation prover
+# Written to zkvm_peak_mem_provenance wherever ZKVM_QUERY_MEM_KB stands in for
+# a measurement, so zkvm_peak_mem_mb and memory_blowup are never read as measured.
+MEM_ESTIMATED = "estimated (9.5 GB aggregation-prover working set; query proving not RSS-instrumented)"
 
 
 def read_zkvm_query_proofs():
@@ -94,6 +97,7 @@ def read_zkvm_query_proofs():
                 "prove_ms": float(row["prove_ms"]),
                 "verify_ms": float(row["verify_ms"] or 0),
                 "rss_kb": float(row["max_rss_kb"] or ZKVM_QUERY_MEM_KB),
+                "mem_src": "measured" if row["max_rss_kb"] else MEM_ESTIMATED,
                 "src": "zkvm_query_proofs.csv (measured)",
             }
     return out
@@ -163,6 +167,7 @@ def build_query_csv():
         "native_query_s", "native_peak_mem_mb",
         "zkvm_prove_s", "zkvm_verify_s", "zkvm_peak_mem_mb",
         "slowdown", "memory_blowup", "zkvm_provenance",
+        "zkvm_peak_mem_provenance",
     ]
     rows = []
     QUERY_LABEL = {
@@ -194,11 +199,13 @@ def build_query_csv():
                 zk_verify_ms = measured["verify_ms"]
                 zk_mem_mb = measured["rss_kb"] / 1024.0
                 prov = measured["src"]
+                mem_prov = measured["mem_src"]
             elif anchor is not None and anchor["epochs"] == ne:
                 zk_prove_ms = anchor["prove_ms"]
                 zk_verify_ms = anchor["verify_ms"]
                 zk_mem_mb = ZKVM_QUERY_MEM_KB / 1024.0
                 prov = anchor["src"]
+                mem_prov = MEM_ESTIMATED
             else:
                 zk_prove_ms = None
             if zk_prove_ms is not None:
@@ -210,10 +217,11 @@ def build_query_csv():
             else:
                 prove_s = verify_s = mem = slowdown = blowup = ""
                 prov = "zkVM proof not re-run at this epoch count"
+                mem_prov = ""
             rows.append([
                 QUERY_LABEL[qk], et, ne, logs_total,
                 f"{nat_ms/1e3:.8f}", f"{nat_mem_mb:.2f}",
-                prove_s, verify_s, mem, slowdown, blowup, prov,
+                prove_s, verify_s, mem, slowdown, blowup, prov, mem_prov,
             ])
     with open(out, "w", newline="") as f:
         w = csv.writer(f)
@@ -281,6 +289,11 @@ def build_breakdown_csv(agg_rows, query_rows):
     nat_q_s = float(qr[4])
     zk_q_prove_s = _f(qr[6])
     zk_q_verify_s = _f(qr[7])
+    # Where the zkVM query numbers come from (a local proof CSV or a paper
+    # figure); the aggregation zkVM cells are only ever locally measured.
+    q_src = qr[11] if zk_q_prove_s is not None else "not measured"
+    agg_src = "measured locally" if zk_agg_prove_s is not None else "not measured"
+    zk_src = f"aggregation: {agg_src}; query: {q_src}"
 
     # Dev-mode guest-execution times (RISC-V emulation / witness gen, no STARK).
     dev_agg = read_dev_aggregation()
@@ -298,9 +311,9 @@ def build_breakdown_csv(agg_rows, query_rows):
         ["zkvm_execution_devmode", dev_agg_str, dev_q_str,
          "RISC Zero guest execution / witness gen (RISC0_DEV_MODE=1, no STARK), measured"],
         ["zkvm_proof_generation", _s(zk_agg_prove_s), _s(zk_q_prove_s),
-         "RISC Zero succinct prove (witness gen + STARK), measured"],
+         f"RISC Zero succinct prove (witness gen + STARK); {zk_src}"],
         ["proof_verification", _s(zk_agg_verify_s), _s(zk_q_verify_s),
-         "RISC Zero receipt verify, measured"],
+         f"RISC Zero receipt verify; {zk_src}"],
     ]
     with open(out, "w", newline="") as f:
         w = csv.writer(f)

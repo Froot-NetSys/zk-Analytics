@@ -10,7 +10,8 @@ set -euo pipefail
 #   results/non_zk_aggregation_baseline.csv
 #   results/non_zk_query_baseline.csv
 #   results/zk_cost_breakdown.csv
-#   results/non_zk_baseline_summary.md
+#   results/non_zk_summary.md  (fresh clone; non_zk_baseline_summary.md instead
+#   only when all three zkVM aggregation cells are measured)
 #   plots/non_zk_vs_zk_{aggregation,query}.pdf  plots/zk_cost_breakdown.pdf
 #
 # Env knobs (defaults match the zkVM runs):

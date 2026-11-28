@@ -303,12 +303,13 @@ install_rust() {
         curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
     fi
 
-    log_info "Updating stable Rust and Cargo..."
-    rustup update stable
-    rustup default stable
-    # Apply stable to this setup run even if the calling shell selected another
-    # toolchain. RISC0 guest builds explicitly select their own toolchain.
-    export RUSTUP_TOOLCHAIN=stable
+    # Host toolchain pinned in rust-toolchain.toml (the version the artifact
+    # was tested with). RISC0 guest builds explicitly select their own toolchain.
+    local host_rust="${HOST_RUST_VERSION:-1.98.1}"
+    log_info "Installing Rust ${host_rust}..."
+    rustup toolchain install "$host_rust" --profile minimal -c rustfmt -c clippy
+    rustup default "$host_rust"
+    export RUSTUP_TOOLCHAIN="$host_rust"
     hash -r
     log_info "Using $(rustc --version) / $(cargo --version)"
 
@@ -337,9 +338,14 @@ install_risc0() {
         export PATH="$HOME/.risc0/bin:$PATH"
     fi
 
-    # Install RISC0 components
+    # Install the RISC0 component versions the artifact was tested with.
+    # r0vm must match the risc0-zkvm crate in Cargo.lock; the guest Rust
+    # toolchain must be >= 1.90 for the ruint version in Cargo.lock.
     if command -v rzup &>/dev/null; then
-        rzup install
+        rzup install r0vm "${RISC0_R0VM_VERSION:-3.0.5}"
+        rzup install cargo-risczero "${RISC0_R0VM_VERSION:-3.0.5}"
+        rzup install rust "${RISC0_RUST_VERSION:-1.97.0}"
+        rzup install cpp "${RISC0_CPP_VERSION:-2024.1.5}"
         log_info "RISC0 toolchain installed"
     else
         log_warn "rzup not found in PATH. Add ~/.risc0/bin to PATH and run: rzup install"

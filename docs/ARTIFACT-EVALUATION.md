@@ -46,13 +46,17 @@ paths and the common plotting command.
 
 | | Functional check / native baselines | Full ZK reproduction |
 |---|---|---|
-| CPU | any x86-64 | **AVX-512**, many cores (paper: CloudLab `c6420`, dual 16-core Intel Xeon Gold 6142) |
+| CPU | any x86-64 | **AVX-512**, many cores (paper: Intel Xeon Gold 5512U, 2.1 GHz, 56 cores) |
 | RAM | 8 GB | ≥ 64 GB (prover peaks ~9–10 GB/node; parallel proving needs headroom) |
 | Disk | **10 GB free** | 50+ GB free (RocksDB/FoundationDB + datasets) |
 | Time | minutes | **hours per experiment** |
 
-Paper hardware is CloudLab `c6420`: two 16-core Intel Xeon Gold 6142 CPUs
-(32 physical cores total) per machine. Native and local dev-mode checks use
+The paper's numbers (§7, "Experimental setup") were measured on CloudLab
+machines with Intel Xeon Gold 5512U processors at 2.1 GHz, up to 56 cores,
+128 GB of memory, 800 GB NVMe SSDs, and 10 Gbps NICs. The reduced real-proof
+Figure 7 check quoted in Step 2 was run later on a CloudLab `c6420` node (two
+16-core Intel Xeon Gold 6142 CPUs); it is a spot check, not the paper's
+testbed. Native and local dev-mode checks use
 one machine. The bundled vehicle Figure 4/Table 2 experiments use four
 machines; the complete Figure 5/Table 3 scaling sweep requires eight.
 
@@ -79,6 +83,20 @@ be redistributed by the authors.
 | Vehicle CO2 emissions (Canada) | **bundled** | `testdata/car_emission/my2015-2024-fuel-consumption-ratings.csv` |
 | Google Cluster v3 | not bundled | Download the public Google cluster-usage traces (v3) and place the per-machine CSVs under `testdata/google_cluster_data/input/`. |
 | CAIDA backbone traces | not bundled | Requires CAIDA's academic **data-sharing agreement** (cannot be redistributed). Obtain a PCAP, then `PCAP=/path/to.pcap.gz ./scripts/setup/prep_caida.sh` → `testdata/caida_pcap/caida_txt/`. |
+
+**Vehicle keys.** The bundled CSV has 10,058 rows, matching the paper's
+10,058 records. The paper's "9,727 unique keys" (Tables 1 and 2) counts distinct
+(`Model year`, `Model`, `Engine size (L)`, `Transmission`) tuples in this file.
+The pipeline's key is a different field set: `encode_car_emission_key`
+(`data_source/src/event_sources.rs`) encodes `Make`, `Model`, `Vehicle class`,
+`Engine size (L)`, `Cylinders`, `Transmission`, and the first byte of
+`Fuel type`, and carries `Model year` as the event timestamp rather than in the
+key. That key has 3,591 distinct values in the bundled CSV. Reproduce both
+counts with:
+
+```bash
+python3 scripts/util/count_vehicle_keys.py
+```
 
 The synthetic-workload experiments (Figs 5–7, §7.2) need **no external data** —
 they are the most self-contained to reproduce.
@@ -138,9 +156,55 @@ rzup show
 r0vm --version
 ```
 
-All four commands must succeed. If `cargo` or `rzup` is not found immediately
+All four commands must succeed. The artifact was tested with the versions
+below; `setup_local_e2e.sh` installs exactly these, and the Rust host toolchain
+is pinned in `rust-toolchain.toml`. `r0vm` must match the `risc0-zkvm` crate
+version in `Cargo.lock` (3.0.5), and the guest Rust toolchain must be at least
+1.90 because `Cargo.lock` pins `ruint 1.18.0`.
+
+| Component | Tested version | Check |
+|---|---|---|
+| Host Rust (`rustc`) | 1.98.1 | `rustc --version` |
+| `rzup` | 0.6.0 | `rzup --version` |
+| `r0vm` / `cargo-risczero` | 3.0.5 | `r0vm --version` → `risc0-r0vm 3.0.5` |
+| RISC Zero guest Rust (`rzup` component `rust`) | 1.97.0 | `rzup show` |
+| RISC Zero `cpp` | 2024.1.5 | `rzup show` |
+
+To install these versions by hand: `rzup install r0vm 3.0.5`,
+`rzup install cargo-risczero 3.0.5`, `rzup install rust 1.97.0`, and
+`rzup install cpp 2024.1.5`. If `cargo` or `rzup` is not found immediately
 after installation, run `source "$HOME/.cargo/env"` and
 `export PATH="$HOME/.risc0/bin:$PATH"` (or open a new login shell).
+
+### Docker image (alternative to the setup script)
+
+The repository `Dockerfile` installs the pinned host Rust, RISC Zero toolchain
+(versions in the table above), FoundationDB client, and Python plotting
+dependencies, then builds every binary the evaluation targets use:
+
+```bash
+docker build -t zk-analytics .
+docker run --rm -it -v "$PWD/results:/zk-Analytics/results" \
+  -v "$PWD/plots:/zk-Analytics/plots" zk-analytics bash
+# inside the container:
+make eval-non-zk-baseline
+make eval-zkvm-dev-mode
+```
+
+The image covers Step 1, Step 2 (Figure 6, Figure 7, §7.2), and the native
+baselines. Kafka and FoundationDB servers are not in the image. To run the
+single-machine pipeline targets in Step 3 from the container, start them on the
+host with `./scripts/setup/setup_local_e2e.sh --kafka --fdb`, then run the
+container with host networking, the host's FDB cluster file, and the Docker
+socket (the pipeline manages Kafka topics through `docker exec kafka`):
+
+```bash
+docker run --rm -it --network host \
+  -v /etc/foundationdb:/etc/foundationdb:ro \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$PWD/results:/zk-Analytics/results" zk-analytics \
+  bash -c 'apt-get update -qq && apt-get install -y -qq docker.io >/dev/null && make eval-fig4-vehicle-dev-local'
+```
 
 ### Build
 
@@ -200,32 +264,43 @@ require the shared cluster setup in Step 3.
 ### §7.2 — online commitment throughput
 
 This single-machine experiment needs one CPU core and synthetic input. It takes
-minutes. Sweep `--key-cardinality` or `--events` to evaluate additional input
-shapes.
+minutes. `--batch-size` is the commitment batch: each key's hash chain takes
+one SHA-256 chain step per `--batch-size` logs. The paper reports batch 1
+(1.6 million logs/s) and batch 8 (6.7 million logs/s); run both:
 
 ```bash
-BENCH_INPUT=synthetic cargo run -p data_source --bin data_source --release -- \
-  --streaming --bench --events 1000000 --key-cardinality 4096
+for b in 1 8; do
+  BENCH_INPUT=synthetic cargo run -p data_source --bin data_source --release -- \
+    --streaming --bench --events 1000000 --key-cardinality 4096 --batch-size "$b"
+done
 ```
 
-Use the reported serial measurement to evaluate the paper's online
-commitment-throughput claim:
+Each run prints:
 
 ```text
 hash_fn=sha256
 key_cardinality=4096
+batch_size=<1 or 8>
 serial_ns_per_event=<measured value>
 ```
 
-Convert nanoseconds per event to events per second and compare with the §7.2
-range of 1.6–6.7 million commitments/s.
+Throughput is `1e9 / serial_ns_per_event` logs/s. Compare the batch-1 run with
+1.6 million logs/s and the batch-8 run with 6.7 million logs/s. Absolute values
+depend on the CPU (SHA extensions in particular); the claim under evaluation is
+that batch 8 is about 4× faster than batch 1. For example, a 2.0 GHz Xeon
+E5-2683 v3 without SHA extensions measured 1325 ns (0.75 million logs/s) at
+batch 1 and 333 ns (3.0 million logs/s) at batch 8, a 4.0× ratio against the
+paper's 4.2×. `--batch-size` defaults to 1. A batch larger than one key's share
+of the events (for example `--batch-size 1000000`) hashes each key's events in a
+single step, which is not a configuration the paper reports.
 
 ### Figure 6 — zkVM aggregator benchmark
 
 Figure 6 is the standalone aggregator benchmark. It uses synthetic epochs and
 does not include Kafka, RocksDB, FoundationDB, or network transmission. First,
 the following dev-mode command executes each aggregation guest for one
-16,384-event epoch at every Figure 6 x-axis point:
+32,768-event epoch, the paper's Figure 6 epoch size, at every Figure 6 x-axis
+point:
 
 ```bash
 make eval-fig6-aggregator-dev
@@ -233,8 +308,9 @@ make eval-fig6-aggregator-dev
 
 Expected output: `results/zkvm_dev_aggregation.csv`. Its `unique_keys` column
 contains 256, 512, 1024, 2048, and 4096 for every aggregation mode; the epoch
-always contains 16,384 events, so `events_per_key` is respectively 64, 32, 16,
-8, and 4. It has exactly the same columns and stdout table layout as the real-ZK
+always contains 32,768 events, so `events_per_key` is respectively 128, 64, 32,
+16, and 8. Set `FIG6_EPOCH_EVENTS` to run a different epoch size; it must be
+divisible by every `FIG6_KEYS` value. It has exactly the same columns and stdout table layout as the real-ZK
 CSV shown below. In the dev output, `prove_ms_total` is guest execution time,
 `max_rss_kb` is peak RSS reported by `/usr/bin/time -v` (Linux reports
 this in KiB). The former column name was `time_max_rss_kb`; `time` identified
@@ -300,10 +376,15 @@ Expected output: `results/zkvm_query_proofs.csv`:
 epoch_type,query,num_epochs,events_per_epoch,keys,prove_ms,verify_ms,max_rss_kb,proof_bytes
 ```
 
+Hash-table epochs report `samples_sum`, `per_key_sum` (the paper's
+`sum_by_key` panel), and `samples_sum_topk`; histogram epochs report
+`hist_percentile`; Count-Min epochs report `cm_topk` and `cm_estimate`. These are
+the six query shapes in Figure 7.
+
 There should be rows for 1, 2, and 4 epochs. Compare `prove_ms`, `verify_ms`,
 and `proof_bytes` with the corresponding small-epoch points in Figure 7.
-This target runs 15 independent proofs, not three process invocations. A
-cost-limited partial run on the Xeon Gold 6142/RISC Zero 3.0.6 node completed
+This target runs 18 independent proofs (six queries × three epoch counts). A
+cost-limited partial run on the `c6420` (Xeon Gold 6142) node completed
 the two 1-epoch samples receipts:
 
 ```text
@@ -314,7 +395,7 @@ samples,samples_sum_topk,1,8192,1024,782927,33,9618860,224202
 
 These rows support the constant, millisecond-scale verification and compact
 proof-size claims. They do not by themselves establish the 2/4-epoch scaling
-claim; a complete CSV must contain all 15 rows.
+claim; a complete CSV must contain all 18 rows.
 
 ## Step 3 — Distributed experiments
 
@@ -479,6 +560,28 @@ These experiments require up to eight SSH-reachable machines plus Kafka and
 FoundationDB. These are distributed zk-Analytics experiments, not extrapolated
 single-machine rows and not a native scaling sweep.
 
+#### Single-machine path (no cluster)
+
+Reviewers without a cluster can exercise the full Kafka → RocksDB → aggregator →
+FoundationDB → querier pipeline on one machine, with one aggregator and the
+local Kafka and FoundationDB started in Step 0 by
+`./scripts/setup/setup_local_e2e.sh --all`. No SSH or
+`setup_artifact_cluster.sh` is needed:
+
+```bash
+make eval-fig5-table3-dev-local   # Figure 5/Table 3, 1 aggregator, 3 modes  -> results/fig5_dev.csv
+make eval-fig4-vehicle-dev-local  # Figure 4 vehicle, 1 aggregator           -> results/e2e_dev_zk/vehicle_dev_zk.jsonl
+make eval-table2-vehicle-local    # Table 2 vehicle Vanilla row, 1 aggregator -> results/table2_native.csv
+```
+
+Each target sets `ARTIFACT_MACHINES=localhost` and `KAFKA_HOST=localhost` and
+selects one aggregator (`FIG5_NUM_AGGREGATORS=1`, `FIG4_SPECS=vehicle:1`,
+`TABLE2_SPECS=vehicle:1`). The first two run in dev mode. For real proofs on one
+machine, use the same variables with the ZK targets, for example
+`ARTIFACT_MACHINES=localhost KAFKA_HOST=localhost FIG5_SPECS=histogram:1 make eval-fig5-table3-zk`.
+One-aggregator rows check that the pipeline works and give the N=1 point of
+Figure 5; they do not reproduce the paper's four- and eight-machine numbers.
+
 #### Select machines and aggregator counts
 
 `ARTIFACT_MACHINES` is the resulting ordered pool. A point requesting `N`
@@ -600,7 +703,7 @@ Both directories are git-ignored and created on demand.
 | Experiment | Command | Measured result files | Plot or summary |
 |---|---|---|---|
 | §7.2 online commitment throughput | `BENCH_INPUT=synthetic cargo run ... --streaming --bench` | Terminal output (`serial_ns_per_event`); no result file | No plot |
-| Native/ZK comparison inputs | `make eval-non-zk-baseline` or `make eval-non-zk-all` | `results/non_zk_aggregation_baseline.csv`, `results/non_zk_query_baseline.csv`, `results/zk_cost_breakdown.csv` | `results/non_zk_baseline_summary.md` when measured ZK inputs exist; `plots/non_zk_vs_zk_aggregation.pdf`, `plots/non_zk_vs_zk_query.pdf`, `plots/zk_cost_breakdown.pdf` |
+| Native/ZK comparison inputs | `make eval-non-zk-baseline` or `make eval-non-zk-all` | `results/non_zk_aggregation_baseline.csv`, `results/non_zk_query_baseline.csv`, `results/zk_cost_breakdown.csv` | `results/non_zk_summary.md` on a fresh clone (`results/non_zk_baseline_summary.md` instead only when all three zkVM aggregation cells hold measured values); `plots/non_zk_vs_zk_aggregation.pdf`, `plots/non_zk_vs_zk_query.pdf`, `plots/zk_cost_breakdown.pdf` |
 | Local zkVM dev checks | `make eval-zkvm-dev-mode` | `results/zkvm_dev_aggregation.csv`, `results/zkvm_dev_query.csv` | Inputs to Figure 6/7 plots |
 | Figure 4 vehicle, dev | `KAFKA_HOST=node0 make eval-fig4-vehicle-dev` | `results/e2e_dev_zk/vehicle_dev_zk.jsonl` | `plots/fig4_e2e.pdf` |
 | Figure 4 vehicle, real ZK | `KAFKA_HOST=node0 make eval-fig4-vehicle-zk` | `results/e2e_real_zk/vehicle_real_zk.jsonl` | `plots/fig4_e2e.pdf` |

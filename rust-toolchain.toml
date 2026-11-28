@@ -1,0 +1,7 @@
+# Host toolchain the artifact was tested with. The zkVM guests are built with
+# the separate RISC Zero toolchain installed by rzup (see
+# docs/ARTIFACT-EVALUATION.md, "Confirm that both the host and RISC Zero tools").
+[toolchain]
+channel = "1.98.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

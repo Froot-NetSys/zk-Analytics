@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Run the Figure 6 zkVM aggregation proofs at 56 threads for the paper's
-# epoch size of 16,384 logs while sweeping the paper's Unique Keys in Epoch
+# epoch size of 32,768 logs while sweeping the paper's Unique Keys in Epoch
 # x-axis. Writes one CSV row per (mode, unique_keys) point.
 #
 # Identical synthetic workload (seed, shape) to the native baseline so the
@@ -11,7 +11,7 @@ cd "$ROOT_DIR"
 
 source "$ROOT_DIR/scripts/lib/common.sh"
 THREADS="${THREADS:-56}"
-FIG6_EPOCH_EVENTS="${FIG6_EPOCH_EVENTS:-16384}"
+FIG6_EPOCH_EVENTS="${FIG6_EPOCH_EVENTS:-32768}"
 FIG6_KEYS="${FIG6_KEYS:-256 512 1024 2048 4096}"
 FIG6_MODES="${FIG6_MODES:-histogram samples cm}"
 export RAYON_NUM_THREADS="$THREADS"

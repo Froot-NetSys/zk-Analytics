@@ -58,8 +58,7 @@ run_group() {  # label keys_per_source events_per_key extra_skips...
 }
 
 # Hash-table / Histogram epochs: 1024 keys x 8 events = 8192 logs/epoch.
-run_group samples   1024 8 --skip-histogram --skip-cm --skip-raw \
-  --skip-samples-sum-key
+run_group samples   1024 8 --skip-histogram --skip-cm --skip-raw
 run_group histogram 1024 8 --skip-samples --skip-cm --skip-raw \
   --skip-histogram-bucket --skip-histogram-all
 # CM epochs: 8192 keys x 1 event = 8192 logs/epoch.

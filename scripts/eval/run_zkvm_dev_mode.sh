@@ -28,7 +28,7 @@ THREADS="${THREADS:-56}"
 SEED="${SEED:-0xA66A1E}"
 RUN_AGGREGATION="${RUN_AGGREGATION:-1}"
 RUN_QUERY="${RUN_QUERY:-1}"
-FIG6_EPOCH_EVENTS="${FIG6_EPOCH_EVENTS:-16384}"
+FIG6_EPOCH_EVENTS="${FIG6_EPOCH_EVENTS:-32768}"
 FIG6_KEYS="${FIG6_KEYS:-256 512 1024 2048 4096}"
 FIG6_MODES="${FIG6_MODES:-samples histogram cm}"
 EPOCH_LIST="${EPOCH_LIST:-1 2 4 8 16}"
@@ -44,7 +44,7 @@ if [ "$RUN_QUERY" = 1 ]; then
   BQ=target/release/bench_queries
 fi
 
-# -------- Aggregation (dev mode): Figure 6, one 16,384-log epoch ------------
+# -------- Aggregation (dev mode): Figure 6, one 32,768-log epoch ------------
 if [ "$RUN_AGGREGATION" = 1 ]; then
 AGG_OUT="${FIG6_DEV_OUT:-$ROOT_DIR/results/zkvm_dev_aggregation.csv}"
 echo "mode,unique_keys,events_per_key,threads,epoch_events,prove_ms_total,verify_ms_total,proc_hwm_kb,max_rss_kb,proof_bytes,journal_bytes" > "$AGG_OUT"
@@ -109,7 +109,7 @@ run_q() {  # label keys events_per_key skips...
     done
   done
 }
-run_q samples   1024 8 --skip-histogram --skip-cm --skip-raw --skip-samples-sum-key
+run_q samples   1024 8 --skip-histogram --skip-cm --skip-raw
 run_q histogram 1024 8 --skip-samples --skip-cm --skip-raw --skip-histogram-bucket --skip-histogram-all
 run_q cm        8192 1 --skip-samples --skip-histogram --skip-raw
 fi

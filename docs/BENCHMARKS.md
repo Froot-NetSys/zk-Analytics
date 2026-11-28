@@ -51,7 +51,8 @@ Components (all additive; the default proving path is unchanged):
 
 Outputs (`results/`): `non_zk_aggregation_baseline.csv`,
 `non_zk_query_baseline.csv`, `zk_cost_breakdown.csv`, `non_zk_e2e_baseline.csv`,
-`non_zk_baseline_summary.md`; plots in `plots/`.
+`non_zk_summary.md` (on a fresh clone; `non_zk_baseline_summary.md` instead
+only when all three zkVM aggregation cells hold measured values); plots in `plots/`.
 
 Build dep: `clang`/`libclang-dev` (RocksDB bindings); FoundationDB 7.1 only for
 the FDB-backed querier e2e.
