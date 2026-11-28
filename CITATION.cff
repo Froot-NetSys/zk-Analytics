@@ -8,6 +8,8 @@ abstract: >-
   aggregation and query execution using the RISC Zero zkVM, so external verifiers
   can check reported results without access to raw logs.
 type: software
+version: "sigcomm26-ae"
+date-released: "2026-11-28"
 license: MIT
 repository-code: "https://github.com/Froot-NetSys/zk-Analytics"
 authors:

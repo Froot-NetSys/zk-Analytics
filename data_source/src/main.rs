@@ -960,8 +960,17 @@ fn main() -> anyhow::Result<()> {
         let rss_kb_after_grouping = proc_status_kb("VmRSS:");
 
         // Warmup pass (batch-level hashing)
+        // Commitment batch size: one SHA-256 chain step per `--batch-size`
+        // events of a key (paper §7.2: batch 1 and batch 8).
+        // Default 1: one chain step per event, the paper's batch-1 point.
+        let stream_batch = parse_arg_opt_u64("--batch-size").unwrap_or(1).max(1) as usize;
+        let chain_key = |chunks: &[[u8; 23]]| -> [u8; 32] {
+            chunks
+                .chunks(stream_batch)
+                .fold(prev_hash, |h, batch| batch_chain_hash_sha256_23(h, batch))
+        };
         for (_key_id, chunks) in &events_by_key {
-            let _ = batch_chain_hash_sha256_23(prev_hash, chunks);
+            let _ = chain_key(chunks);
         }
 
         // Snapshot before hash computation
@@ -972,7 +981,7 @@ fn main() -> anyhow::Result<()> {
         let serial_start = std::time::Instant::now();
         let mut final_hashes: HashMap<u64, [u8; 32]> = HashMap::new();
         for (key_id, chunks) in &events_by_key {
-            let h = batch_chain_hash_sha256_23(prev_hash, chunks);
+            let h = chain_key(chunks);
             final_hashes.insert(*key_id, h);
         }
         let serial_ns = serial_start.elapsed().as_nanos();
@@ -987,6 +996,7 @@ fn main() -> anyhow::Result<()> {
         println!("n_events={}", requested_events);
         println!("key_cardinality={}", key_cardinality);
         println!("n_chains={}", n_chains);
+        println!("batch_size={}", stream_batch);
 
         // Report serial timing
         println!("serial_ns={}", serial_ns);

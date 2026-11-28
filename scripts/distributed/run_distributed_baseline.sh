@@ -367,6 +367,14 @@ for ((i=0;i<NUM_AGGREGATORS;i++)); do
   on_node "${NODES[i]}" "cat ${AMEM}_$i.json" > "$LOGDIR/mem_$i.json" 2>/dev/null
   on_node "${NODES[i]}" "cat /tmp/dist_consumer_$i.log" > "$LOGDIR/consumer_$i.log" 2>/dev/null
 done
+# An aggregator built without the fdb feature silently skips every FDB write,
+# which would let the querier "succeed" on an empty store.
+for ((i=0;i<NUM_AGGREGATORS;i++)); do
+  if ! grep -q '^\[fdb\] connected' "$LOGDIR/agg_${i}_time.log"; then
+    echo "[dist] ERROR: aggregator $i did not connect to FoundationDB; rebuild with ./scripts/setup/setup_local_e2e.sh --build" >&2
+    exit 4
+  fi
+done
 
 # ---- 4) querier on node0 --------------------------------------------------
 echo "[dist] querier on $COORD ..."
@@ -379,7 +387,7 @@ QMEM=$!
 for attempt in 1 2 3; do
   echo "[dist] local query $attempt/3 (no timeout; log=$LOGDIR/querier.log) ..."
   attempt_log="$LOGDIR/query_attempt_$attempt.log"
-  /usr/bin/time -v env E2E_TIMING=1 RISC0_DEV_MODE="$RISC0_DEV_MODE" BENCH_PRINT=1 \
+  /usr/bin/time -v env E2E_TIMING=1 RISC0_DEV_MODE="$RISC0_DEV_MODE" QUERY_POLICY_ENFORCE=0 BENCH_PRINT=1 \
     BENCH_REQUEST="$QUERY_JSON" BENCH_PRINT_RESPONSE=1 QUERY_NO_PROVE="$QUERY_NO_PROVE" \
     FDB_CLUSTER_FILE="$FDB_CLUSTER_FILE" FDB_SUBSPACE="$FDB_SUBSPACE" \
     "$LBIN/querier" > "$attempt_log" 2>> "$LOGDIR/querier.log"

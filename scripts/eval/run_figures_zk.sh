@@ -5,7 +5,7 @@ set -euo pipefail
 # STARK proof; RISC0_DEV_MODE=0 performs real proving and verification. Reports,
 # per cell: prove time, verify time, memory (host + r0vm prover), proof size,
 # public output (journal bytes). The default is the full 12-cell matrix with
-# 2,048 logs per epoch and 16,384 logs total; real proving can take hours.
+# 16,384 logs per epoch and 131,072 logs total; real proving can take hours.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; cd "$ROOT_DIR"
 DRV="$ROOT_DIR/scripts/distributed/run_distributed_baseline.sh"
 # Must match the driver's metrics path (run_distributed_baseline.sh writes here).
@@ -21,11 +21,11 @@ case "$DEV_MODE" in
   *) echo "RISC0_DEV_MODE must be 0 (real ZK) or 1 (dev mode)" >&2; exit 2 ;;
 esac
 
-# Paper Figure 5/Table 3 workload. A commit batch contains eight logs, so an
-# epoch consists of 256 commit batches. There are eight epochs in the fixed
-# 16,384-log workload before it is distributed across the selected machines.
-FIG5_LOGS_PER_EPOCH=2048
-FIG5_TOTAL_LOGS=16384
+# Paper Figure 5/Table 3 workload (§7.2): 131,072 logs over 4,096 series,
+# commit batches of eight logs, and epochs of 16,384 logs (2,048 commit
+# batches), i.e. eight epochs distributed across the selected machines.
+FIG5_LOGS_PER_EPOCH=16384
+FIG5_TOTAL_LOGS=131072
 FIG5_LOGS_PER_COMMIT_BATCH=8
 
 emit(){ local csv="$1" var="$2" mode="$3"
