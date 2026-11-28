@@ -21,7 +21,7 @@ ARG FDB_VERSION=7.1.61
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential clang libclang-dev cmake pkg-config libssl-dev \
       libcurl4-openssl-dev libsasl2-dev libzstd-dev liblz4-dev zlib1g-dev \
-      protobuf-compiler ca-certificates curl wget git jq lsof net-tools time \
+      protobuf-compiler ca-certificates curl wget git jq lsof net-tools time adduser \
       python3 python3-matplotlib \
     && rm -rf /var/lib/apt/lists/*
 
@@ -36,7 +36,10 @@ ENV PATH=/opt/risc0/bin:/opt/cargo/bin:$PATH \
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
       | sh -s -- -y --profile minimal --default-toolchain "${HOST_RUST_VERSION}" -c rustfmt -c clippy
 
-RUN curl -L https://risczero.com/install | bash
+# The installer always writes rzup to $HOME/.risc0/bin; move it under RISC0_HOME.
+RUN curl -L https://risczero.com/install | bash \
+    && mkdir -p "${RISC0_HOME}/bin" \
+    && mv "${HOME}/.risc0/bin/rzup" "${RISC0_HOME}/bin/rzup"
 RUN rzup --version \
     && rzup install r0vm "${RISC0_R0VM_VERSION}" \
     && rzup install cargo-risczero "${RISC0_R0VM_VERSION}" \
