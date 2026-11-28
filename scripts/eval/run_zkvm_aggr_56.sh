@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Run the Figure 6 zkVM aggregation proofs at 56 threads for the paper's
-# epoch size of 32,768 logs while sweeping the paper's Unique Keys in Epoch
-# x-axis. Writes one CSV row per (mode, unique_keys) point.
+# Run the Figure 6 zkVM aggregation proofs at 56 threads, sweeping the paper's
+# Unique Keys in Epoch x-axis with 8 logs per key (epochs of 2,048 to 32,768
+# logs). Writes one CSV row per (mode, unique_keys) point.
 #
 # Uses the same synthetic generator and seed as the native baseline; the
 # native baseline (run_non_zk_baseline.sh) keeps its own 16,384-log epoch.
@@ -11,7 +11,9 @@ cd "$ROOT_DIR"
 
 source "$ROOT_DIR/scripts/lib/common.sh"
 THREADS="${THREADS:-56}"
-FIG6_EPOCH_EVENTS="${FIG6_EPOCH_EVENTS:-32768}"
+# Figure 6: every key holds 8 logs, so the epoch grows with the key count
+# (256 keys -> 2,048 logs ... 4,096 keys -> 32,768 logs, the paper's largest).
+FIG6_EVENTS_PER_KEY="${FIG6_EVENTS_PER_KEY:-8}"
 FIG6_KEYS="${FIG6_KEYS:-256 512 1024 2048 4096}"
 FIG6_MODES="${FIG6_MODES:-histogram samples cm}"
 export RAYON_NUM_THREADS="$THREADS"
@@ -26,11 +28,8 @@ cargo build -p aggregator --bin aggregator --release
 
 for mode in $FIG6_MODES; do
   for unique_keys in $FIG6_KEYS; do
-  if (( FIG6_EPOCH_EVENTS % unique_keys != 0 )); then
-    echo "[zkvm56] FIG6_EPOCH_EVENTS=$FIG6_EPOCH_EVENTS must be divisible by unique_keys=$unique_keys" >&2
-    exit 2
-  fi
-  events_per_key=$((FIG6_EPOCH_EVENTS / unique_keys))
+  events_per_key=$FIG6_EVENTS_PER_KEY
+  epoch_events=$((unique_keys * events_per_key))
   echo "[zkvm56] proving mode=$mode unique_keys=$unique_keys events_per_key=$events_per_key ($THREADS threads)..."
   log="$ROOT_DIR/results/_zkvm56_${mode}_k${unique_keys}.log"
   /usr/bin/time -v env \
@@ -48,7 +47,7 @@ for mode in $FIG6_MODES; do
   proof=$(grep -oE '^proof_bytes_max=[0-9]+' "$log" | head -1 | cut -d= -f2 || true)
   journal=$(grep -oE '^journal_bytes_last=[0-9]+' "$log" | head -1 | cut -d= -f2 || true)
   printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
-    "$mode" "$unique_keys" "$events_per_key" "$THREADS" "${ee:-$FIG6_EPOCH_EVENTS}" \
+    "$mode" "$unique_keys" "$events_per_key" "$THREADS" "${ee:-$epoch_events}" \
     "${prove:-}" "${verify:-}" "${hwm:-}" "${trss:-}" \
     "${proof:-}" "${journal:-}" >> "$OUT"
   echo "[zkvm56] $mode/$unique_keys done: prove_ms=$prove verify_ms=$verify hwm_kb=$hwm max_rss_kb=$trss"

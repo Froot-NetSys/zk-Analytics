@@ -28,7 +28,9 @@ THREADS="${THREADS:-56}"
 SEED="${SEED:-0xA66A1E}"
 RUN_AGGREGATION="${RUN_AGGREGATION:-1}"
 RUN_QUERY="${RUN_QUERY:-1}"
-FIG6_EPOCH_EVENTS="${FIG6_EPOCH_EVENTS:-32768}"
+# Figure 6: every key holds 8 logs, so the epoch grows with the key count
+# (256 keys -> 2,048 logs ... 4,096 keys -> 32,768 logs, the paper's largest).
+FIG6_EVENTS_PER_KEY="${FIG6_EVENTS_PER_KEY:-8}"
 FIG6_KEYS="${FIG6_KEYS:-256 512 1024 2048 4096}"
 FIG6_MODES="${FIG6_MODES:-samples histogram cm}"
 EPOCH_LIST="${EPOCH_LIST:-1 2 4 8 16}"
@@ -44,18 +46,15 @@ if [ "$RUN_QUERY" = 1 ]; then
   BQ=target/release/bench_queries
 fi
 
-# -------- Aggregation (dev mode): Figure 6, one 32,768-log epoch ------------
+# -------- Aggregation (dev mode): Figure 6, one epoch of keys x 8 logs ---------
 if [ "$RUN_AGGREGATION" = 1 ]; then
 AGG_OUT="${FIG6_DEV_OUT:-$ROOT_DIR/results/zkvm_dev_aggregation.csv}"
 echo "mode,unique_keys,events_per_key,threads,epoch_events,prove_ms_total,verify_ms_total,proc_hwm_kb,max_rss_kb,proof_bytes,journal_bytes" > "$AGG_OUT"
 for mode in $FIG6_MODES; do
   for unique_keys in $FIG6_KEYS; do
-  if (( FIG6_EPOCH_EVENTS % unique_keys != 0 )); then
-    echo "[dev] FIG6_EPOCH_EVENTS=$FIG6_EPOCH_EVENTS must be divisible by unique_keys=$unique_keys" >&2
-    exit 2
-  fi
   epochs=1
-  events_per_key=$((FIG6_EPOCH_EVENTS / unique_keys))
+  events_per_key=$FIG6_EVENTS_PER_KEY
+  epoch_events=$((unique_keys * events_per_key))
   log="$ROOT_DIR/results/_dev_agg_${mode}_k${unique_keys}.log"
   echo "[dev] aggregation mode=$mode unique_keys=$unique_keys events_per_key=$events_per_key (RISC0_DEV_MODE=1) ..."
   /usr/bin/time -v env RISC0_DEV_MODE=1 RAYON_NUM_THREADS="$THREADS" \
@@ -70,7 +69,7 @@ for mode in $FIG6_MODES; do
   journal=$(grep -oE '^journal_bytes_last=[0-9]+' "$log" | head -1 | cut -d= -f2 || true)
   printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
     "$mode" "$unique_keys" "$events_per_key" "$THREADS" \
-    "${ee:-$FIG6_EPOCH_EVENTS}" "${pm:-}" 0 "${hwm:-}" \
+    "${ee:-$epoch_events}" "${pm:-}" 0 "${hwm:-}" \
     "${trss:-}" 0 "${journal:-}" >> "$AGG_OUT"
   echo "[dev] $mode/$unique_keys done: prove_ms=$pm verify_ms=0 hwm_kb=$hwm max_rss_kb=$trss"
   done

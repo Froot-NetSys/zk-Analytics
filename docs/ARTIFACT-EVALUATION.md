@@ -298,19 +298,19 @@ single step, which is not a configuration the paper reports.
 
 Figure 6 is the standalone aggregator benchmark. It uses synthetic epochs and
 does not include Kafka, RocksDB, FoundationDB, or network transmission. First,
-the following dev-mode command executes each aggregation guest for one
-32,768-event epoch, the paper's Figure 6 epoch size, at every Figure 6 x-axis
-point:
+the following dev-mode command executes each aggregation guest for one epoch
+at every Figure 6 x-axis point. As in the paper, every key holds eight logs, so
+the epoch grows with the key count up to 32,768 logs at 4,096 keys:
 
 ```bash
 make eval-fig6-aggregator-dev
 ```
 
 Expected output: `results/zkvm_dev_aggregation.csv`. Its `unique_keys` column
-contains 256, 512, 1024, 2048, and 4096 for every aggregation mode; the epoch
-always contains 32,768 events, so `events_per_key` is respectively 128, 64, 32,
-16, and 8. Set `FIG6_EPOCH_EVENTS` to run a different epoch size; it must be
-divisible by every `FIG6_KEYS` value. It has exactly the same columns and stdout table layout as the real-ZK
+contains 256, 512, 1024, 2048, and 4096 for every aggregation mode;
+`events_per_key` is 8 and `epoch_events` is respectively 2,048, 4,096, 8,192,
+16,384, and 32,768. Set `FIG6_EVENTS_PER_KEY` to run a different number of logs
+per key. It has exactly the same columns and stdout table layout as the real-ZK
 CSV shown below. In the dev output, `prove_ms_total` is guest execution time,
 `max_rss_kb` is peak RSS reported by `/usr/bin/time -v` (Linux reports
 this in KiB). The former column name was `time_max_rss_kb`; `time` identified
