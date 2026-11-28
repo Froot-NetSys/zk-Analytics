@@ -46,14 +46,14 @@ paths and the common plotting command.
 
 | | Functional check / native baselines | Full ZK reproduction |
 |---|---|---|
-| CPU | any x86-64 | **AVX-512**, many cores (paper: Intel Xeon Gold 5512U, 2.1 GHz, 56 cores) |
+| CPU | any x86-64 | **AVX-512**, many cores (paper: CloudLab `c6620`, Intel Xeon Gold 5512U, 28 cores / 56 threads) |
 | RAM | 8 GB | ≥ 64 GB (prover peaks ~9–10 GB/node; parallel proving needs headroom) |
 | Disk | **10 GB free** | 50+ GB free (RocksDB/FoundationDB + datasets) |
 | Time | minutes | **hours per experiment** |
 
-The paper's numbers (§7, "Experimental setup") were measured on CloudLab
-machines with Intel Xeon Gold 5512U processors at 2.1 GHz, up to 56 cores,
-128 GB of memory, 800 GB NVMe SSDs, and 10 Gbps NICs. The reduced real-proof
+The paper's numbers (§7, "Experimental setup") were measured on CloudLab Utah
+`c6620` machines: one 28-core (56-thread) Intel Xeon Gold 5512U at 2.1 GHz,
+128 GB of memory, and 800 GB NVMe SSDs. The reduced real-proof
 Figure 7 check quoted in Step 2 was run later on a CloudLab `c6420` node (two
 16-core Intel Xeon Gold 6142 CPUs); it is a spot check, not the paper's
 testbed. Native and local dev-mode checks use

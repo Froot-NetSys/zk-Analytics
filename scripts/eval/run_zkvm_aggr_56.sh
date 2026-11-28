@@ -4,8 +4,8 @@ set -euo pipefail
 # epoch size of 32,768 logs while sweeping the paper's Unique Keys in Epoch
 # x-axis. Writes one CSV row per (mode, unique_keys) point.
 #
-# Identical synthetic workload (seed, shape) to the native baseline so the
-# native-vs-zkVM comparison is apples-to-apples.
+# Uses the same synthetic generator and seed as the native baseline; the
+# native baseline (run_non_zk_baseline.sh) keeps its own 16,384-log epoch.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
