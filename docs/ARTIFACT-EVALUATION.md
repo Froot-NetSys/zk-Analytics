@@ -287,8 +287,8 @@ serial_ns_per_event=<measured value>
 Throughput is `1e9 / serial_ns_per_event` logs/s. Compare the batch-1 run with
 1.6 million logs/s and the batch-8 run with 6.7 million logs/s. Absolute values
 depend on the CPU (SHA extensions in particular); the claim under evaluation is
-that batch 8 is about 4× faster than batch 1. For example, a 2.0 GHz Xeon
-E5-2683 v3 without SHA extensions measured 1325 ns (0.75 million logs/s) at
+that batch 8 is about 4× faster than batch 1. For example, a 2.0 GHz x86 server
+without SHA extensions measured 1325 ns (0.75 million logs/s) at
 batch 1 and 333 ns (3.0 million logs/s) at batch 8, a 4.0× ratio against the
 paper's 4.2×. `--batch-size` defaults to 1. A batch larger than one key's share
 of the events (for example `--batch-size 1000000`) hashes each key's events in a
